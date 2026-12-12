@@ -42,7 +42,8 @@ const ctx=new Proxy({setTransform(){},drawImage(...args){drawImages.push(args);}
 const canvas={...element(),getContext:()=>ctx,getBoundingClientRect:()=>({left:0,top:0,width:390,height:844}),
   setPointerCapture(){},addEventListener(type,fn){listeners.canvas[type]=fn;}};
 const screen={...element(),addEventListener(type,fn){listeners.screen[type]=fn;}};
-const elements=new Map([['#pitch',canvas],['#screen',screen]]);
+const backButton={...element(),addEventListener(type,fn){if(type==='click')listeners.back=fn;}};
+const elements=new Map([['#pitch',canvas],['#screen',screen],['#back-button',backButton]]);
 const document={hidden:false,querySelector(selector){if(!elements.has(selector))elements.set(selector,element());return elements.get(selector);},
   addEventListener(type,fn){listeners.document[type]=fn;},createElement(name){return name==='canvas'?createScratchCanvas():element();}};
 const storage=new Map([['kkoma-cup-round','2'],['kkoma-muted','false']]);
@@ -1195,5 +1196,49 @@ for(const [direction,ballY,defenderY] of [[-1,65,22],[1,40,82]]){
   simulationSeed=null;
   assert.ok(meanShotError.normal>meanShotError.hard&&meanShotError.hard>meanShotError.hell,'Hell AI aims closer to center than Hard in repeated fixed shots');
   console.log(`AI fixed-shot mean horizontal aim error (lower is more accurate; 30 seeds): ${JSON.stringify(meanShotError)}`);
+}
+function tapAt(point) {
+  listeners.canvas.pointerdown(event(point.x,point.y,stamp));
+  listeners.canvas.pointerup(event(point.x,point.y,stamp+80));
+  stamp+=500;id++;
+}
+{
+  t.showTeams('practice');
+  const {game,p,mate}=setup(0,55,14,40);
+  tapAt(t.project(-18,55));
+  assert.equal(game.ball.owner,p,'an empty tap keeps the ball');
+  tapAt(t.project(mate.x,mate.y));
+  assert.equal(game.ball.lastKicker,p,'tapping a teammate kicks the ball');
+  advance(.8);
+  assert.equal(game.ball.owner,mate,'the selected teammate meets the tap pass');
+}
+for(const dir of [-1,1]){
+  const {game}=setup(0,dir<0?18:87,23,50,dir);
+  tapAt(t.project(6,dir<0?0:105));advance(.55);
+  assert.equal(game.score[0],1,'a tap on the attacking goal shoots in both halves');
+}
+{
+  const saved=[...storage];
+  t.showHome();clickAction('rush');
+  const game=t.game();
+  assert.equal(t.playersInPlay().length,2,'one-on-one opening');
+  t.pauseGame();advance(2);assert.equal(game.elapsed,0);
+  clickAction('resume');
+  tapAt(t.project(7,0));advance(.7);
+  assert.deepEqual([...game.rush.results],[true],'first attack earns a star');
+  advance(1.1);assert.equal(t.playersInPlay().length,4);
+  const mate=game.players[9];
+  tapAt(t.project(mate.x,mate.y));advance(1);
+  assert.equal(game.ball.owner,mate,'rush teammate receives the ball');
+  game.elapsed=game.rush.until;advance(1.3);
+  assert.equal(t.playersInPlay().length,6);
+  game.ball.owner=game.players[12];advance(1.3);
+  assert.equal(t.appScreen(),'result');
+  assert.deepEqual([...game.rush.results],[true,false,false],'three attempts including timeout and turnover');
+  clickAction('rush');assert.equal(t.game().rush.results.length,0);
+  listeners.back({type:'click'});
+  assert.equal(t.musicState().mode,'menu','home button restores menu music after a rush retry');
+  assert.deepEqual([...storage],saved,'rush leaves saved settings and cup intact');
+  t.showTeams('practice');t.startMatch();assert.equal(t.playersInPlay().length,22);
 }
 console.log('PASS: mobile controls, tutorials, offside, penalties, 5% AI speed, keeper restarts, randomized music, sprites, and cup journey records');

@@ -234,7 +234,7 @@ async function openTutorial(width,height){
   return page;
 }
 
-function center(width,height){return {x:width/2,y:78+(height-82)*0.5};}
+function center(width,height){return {x:width/2,y:122+(height-204)*0.5};}
 
 for(const [width,height] of viewports){
   {
@@ -242,6 +242,17 @@ for(const [width,height] of viewports){
     monitorPage(page);await page.goto(origin,{waitUntil:'networkidle'});
     await page.screenshot({path:`visual-qa/home-${width}x${height}.png`,fullPage:true});
     await assertTouchLayout(page,width,height,'home menu');
+    await page.tap('[data-action="rush"]');
+    await page.waitForSelector('.rush-hud');
+    await page.screenshot({path:`visual-qa/rush-${width}x${height}.png`});
+    await page.touchscreen.tap(Math.round(width*.57),110);
+    await page.waitForFunction(()=>document.querySelector('#home-score').textContent.startsWith('★'),null,{timeout:3000});
+    await page.waitForFunction(()=>document.querySelector('#away-team-label').textContent==='2/3');
+    await page.tap('#pause-button');
+    await assertTouchLayout(page,width,height,'rush pause');
+    await page.tap('[data-action="resume"]');
+    await page.tap('#back-button');
+    if(await page.evaluate(()=>localStorage.getItem('kkoma-cup-journey-v1')!==null))throw new Error('rush created a cup journey');
     await page.evaluate(()=>localStorage.setItem('kkoma-tutorial-done','true'));
     await page.reload({waitUntil:'networkidle'});await page.click('[data-action="team"]');
     await page.screenshot({path:`visual-qa/team-select-${width}x${height}.png`,fullPage:true});
@@ -259,7 +270,7 @@ for(const [width,height] of viewports){
     await page.waitForFunction(()=>document.querySelector('#drag-hint')?.textContent.includes('페널티킥'));
     await page.screenshot({path:`visual-qa/penalty-setup-${width}x${height}.png`,fullPage:true});
     await assertTouchLayout(page,width,height,'penalty setup');
-    const shotStart={x:width/2,y:78+(height-82)*11/62};
+    const shotStart={x:width/2,y:122+(height-204)*11/62};
     await page.mouse.move(shotStart.x,shotStart.y);await page.mouse.down();
     await page.mouse.move(shotStart.x+35,shotStart.y-100,{steps:4});await page.mouse.up();
     await page.waitForSelector('[data-action="penalty-again"]',{timeout:3000});
